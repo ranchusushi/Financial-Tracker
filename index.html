@@ -66,6 +66,19 @@ body.locked .sticker{pointer-events:none;touch-action:auto}
 .sticker .x{position:absolute;top:-8px;right:-4px;padding:0 9px;font-size:20px}
 body.locked .sticker .x{display:none}
 #lock{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:15;box-shadow:3px 3px 0 #0003}
+.label{display:flex;flex-direction:column;justify-content:center;isolation:isolate;position:relative;background:none;border:0;border-radius:0;padding:30px 36px;max-width:100%;overflow-wrap:anywhere}
+.label::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--hpic,repeating-linear-gradient(90deg,var(--card) 0 34px,color-mix(in srgb,var(--inc) 45%,var(--card)) 34px 68px))}
+.label[data-shape=scallop]{border:14px dotted var(--card)}
+.label[data-shape=scallop]::before{border-radius:46px}
+.label[data-shape=rounded]::before{border-radius:28px}
+.label[data-shape=oval]::before{border-radius:50%}
+.label[data-shape=arch]::before{border-radius:50% 50% 12px 12px/70% 70% 12px 12px}
+.label[data-shape=ribbon]::before{clip-path:polygon(0 0,100% 0,93% 50%,100% 100%,0 100%,7% 50%)}
+.label[data-shape=ticket]::before{clip-path:polygon(0 0,100% 0,100% 35%,95% 50%,100% 65%,100% 100%,0 100%,0 65%,5% 50%,0 35%)}
+.label[data-shape=heart]{padding:50px 18% 90px}
+.label[data-shape=heart]::before{clip-path:polygon(50% 12%,62% 2%,78% 0,92% 7%,100% 22%,98% 45%,82% 68%,50% 100%,18% 68%,2% 45%,0 22%,8% 7%,22% 0,38% 2%)}
+.label.haspic h1,.label.haspic #sub{background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:12px;padding:2px 10px;align-self:center}
+.label.notext h1,.label.notext #sub{visibility:hidden}
 </style>
 <style id="secstyle"></style>
 </head>
@@ -95,7 +108,7 @@ Lavender:['#40345c','#f4efff','#ffffff','#d9ccff','#d4eefa','#ffd6ec','#7657c4']
 'Night sparkle':['#f8eaff','#241b35','#33284a','#5b4680','#2f5b50','#70394f','#a0479d']};
 const COLORS=[['ink','Text'],['bg','Background'],['card','Cards'],['head','Headers'],['inc','Income'],['exp','Expense'],['accent','Buttons']];
 const theme=n=>Object.fromEntries(COLORS.map(([k],i)=>[k,THEMES[n][i]]));
-const LOOK={...theme('Pudding scrapbook'),v:2,stickers:[],locked:true,pos:{},font:'Quicksand',title:'Fredoka',r:22,pattern:'polka',emoji:'🦇',sub:'Little by little, we save',banner:'',wall:'',solid:100,sec:{},
+const LOOK={...theme('Pudding scrapbook'),v:2,stickers:[],locked:true,pos:{},font:'Quicksand',title:'Fredoka',r:22,pattern:'polka',emoji:'🎀',sub:'Little by little, we save',banner:'',hpic:'',shape:'scallop',hw:70,hh:140,htext:'show',wall:'',solid:100,sec:{},
 tabs:{Dashboard:'Home',Transactions:'Money diary',Savings:'Piggy bank',Setup:'Categories',Studio:'Decorate',Help:'Help'},
 panels:[['Summary',1],['Cash flow',1],['Income',1],['Expense',1]]};
 const SECTIONS=['Summary','Cash flow','Income','Expense','Transactions','Categories'];
@@ -125,7 +138,8 @@ function summary(type,tx){
 
 const views={
 Dashboard(){const tx=inMonth(),i=sum(tx.filter(t=>t.type==='Income')),e=sum(tx.filter(t=>t.type==='Expense')),max=Math.max(i,e,1);
- const P={Summary:`<div class="box" data-s="Summary"><div class="month">${MONTHS[M]}</div><div class="pad">${picker()}</div><table><tr><th>Income</th><td>${money(i)}</td></tr><tr><th>Expense</th><td>${money(e)}</td></tr><tr><th>Balance</th><td class="${i<e?'neg':''}">${money(i-e)}${i<e?' (overspent)':''}</td></tr></table></div>`,
+ const start=`${Y}-${String(M+1).padStart(2,'0')}-01`,carry=Math.round(S.tx.filter(t=>t.date<start).reduce((n,t)=>n+(t.type==='Income'?1:-1)*t.amount,0)*100)/100,total=Math.round((carry+i-e)*100)/100;
+ const P={Summary:`<div class="box" data-s="Summary"><div class="month">${MONTHS[M]}</div><div class="pad">${picker()}</div><table><tr><th>Carried over</th><td class="${carry<0?'neg':''}">${money(carry)}</td></tr><tr><th>Income</th><td>${money(i)}</td></tr><tr><th>Expense</th><td>${money(e)}</td></tr><tr><th>This month</th><td class="${i<e?'neg':''}">${money(Math.round((i-e)*100)/100)}${i<e?' (overspent)':''}</td></tr><tr style="font-size:22px"><th>Total</th><td class="${total<0?'neg':''}">${money(total)}</td></tr></table></div>`,
  'Cash flow':`<div class="box" data-s="Cash flow"><h3>Cash flow</h3><div class="pad">Income<div class="bar" style="width:${i/max*100}%;background:var(--inc)"></div>Expense<div class="bar" style="width:${e/max*100}%;background:var(--exp)"></div></div></div>`,
  Income:summary('Income',tx),Expense:summary('Expense',tx)};
  return `<div class="grid">${S.look.panels.filter(p=>p[1]).map(p=>P[p[0]]).join('')}</div>`},
@@ -135,6 +149,7 @@ Studio(){const L=S.look,sel=(k,l,list)=>`<label>${l}<select data-a="look" data-k
  <label>Tracker name<input data-a="set" data-k="title" value="${esc(S.title)}"></label>${txt('sub','Little message')}<label>Currency symbol<input data-a="set" data-k="cur" value="${esc(S.cur)}"></label>
  <label>Background photo<input type="file" accept="image/*" data-a="wall"></label>${L.wall?'<button data-a="nowall">Remove background</button>':''}${txt('solid','Card solidness','range','min="40" max="100"')}
  <label>Banner photo<input type="file" accept="image/*" data-a="banner"></label>${L.banner?'<button data-a="nobanner">Remove photo</button>':''}</div></section>
+ <section class="box"><h3>Header</h3><div class="pad"><label>Header picture<input type="file" accept="image/*" data-a="hpic"></label>${L.hpic?'<button data-a="nohpic">Remove picture</button>':''}${sel('shape','Shape',['scallop','rounded','rectangle','oval','arch','ribbon','ticket','heart'])}${txt('hw','Width','range','min="40" max="100"')}${txt('hh','Height','range','min="80" max="450"')}${sel('htext','Title text',['show','hide'])}</div></section>
  <section class="box"><h3>Stickers</h3><div class="pad"><label>Add pictures<input type="file" accept="image/*" multiple data-a="sticker"></label><label>Or type an emoji or word<input data-a="emo" maxlength="20"></label><p>Drag stickers anywhere on the page. The first one also appears on the loading screen.</p>${L.stickers.map((t,i)=>`<div class="row"><img src="${esc(t.src)}" alt="Sticker ${i+1}" width="44"><label>Size<input type="range" min="40" max="350" value="${+t.size}" data-a="stk" data-i="${i}" data-k="size"></label><label>Tilt<input type="range" min="-180" max="180" value="${+t.rot}" data-a="stk" data-i="${i}" data-k="rot"></label><button data-a="delstk" data-i="${i}">Delete</button></div>`).join('')}</div></section>
  <section class="box"><h3>Section colors</h3><div class="pad">${SECTIONS.map(n=>`<label>${n}<input type="color" data-a="sec" data-k="${n}" value="${esc(L.sec[n]||(n==='Income'?L.inc:n==='Expense'?L.exp:L.head))}"></label>`).join('')}<button data-a="nosec">Match the theme again</button><p>Each savings goal has its own color in ${esc(L.tabs.Savings)}.</p></div></section>
  <section class="box"><h3>Tab names</h3><div class="pad">${Object.keys(L.tabs).map(k=>`<label>${k}<input data-a="tabname" data-k="${k}" value="${esc(L.tabs[k])}"></label>`).join('')}</div></section>
@@ -155,7 +170,7 @@ Savings(){return `<h2>Savings goals</h2><p><button data-a="addgoal">Add goal</bu
  <p><button data-a="addplan" data-id="${g.id}">Add row</button> <button data-a="delgoal" data-id="${g.id}">Delete goal</button></p></div></section>`}).join('')}</div>`},
 Setup(){return `<div class="grid">${['Income','Expense'].map(ty=>{const l=S.cats.filter(c=>c.type===ty);return `<section class="box ${ty==='Income'?'inc':'exp'}"><h3>${ty} categories (${l.length}/60)</h3><div class="pad">${l.map(c=>`<div class="row"><input data-a="cat" data-id="${c.id}" value="${esc(c.name)}" aria-label="Category name"><button data-a="delcat" data-id="${c.id}">Delete</button></div>`).join('')}<p><button data-a="addcat" data-id="${ty}">Add category</button></p></div></section>`}).join('')}</div>
  <section class="box pad"><p class="row"><button data-a="export">Download backup</button><label>Restore backup <input type="file" accept=".json" data-a="import"></label></p></section>`},
-Help(){return `<div class="box pad"><p><b>Categories:</b> rename, add or delete them, and back up your data. <b>Decorate:</b> change colors, fonts, photo, names and cards.</p><p><b>Transactions:</b> record the date, type, category, amount and particulars, including money in the bank.</p><p><b>Dashboard:</b> pick a month and year. A negative balance means you overspent.</p><p><b>Savings:</b> set a goal and deadline, then tick each planned amount once you save it.</p><p><b>Your data</b> stays in this browser only. Download a backup often, and use it to move to another device.</p></div>`}};
+Help(){return `<div class="box pad"><p><b>Categories:</b> rename, add or delete them, and back up your data. <b>Decorate:</b> change colors, fonts, photo, names and cards.</p><p><b>Transactions:</b> record the date, type, category, amount and particulars, including money in the bank.</p><p><b>Dashboard:</b> pick a month and year. Each month’s total carries over to the next. Total is the carried amount plus this month’s income minus its expenses.</p><p><b>Savings:</b> set a goal and deadline, then tick each planned amount once you save it.</p><p><b>Your data</b> stays in this browser only. Download a backup often, and use it to move to another device.</p></div>`}};
 
 const pkey=el=>(innerWidth<700?'phone|':'wide|')+(el.matches('.label')?'title':tab+'|'+(el.dataset.key||el.dataset.s||[...document.querySelectorAll('#app .box')].indexOf(el)));
 function place(){document.querySelectorAll('.label,#app .box').forEach(el=>{const p=S.look.pos[pkey(el)];el.style.translate=p?`${+p.x}px ${+p.y}px`:'';el.style.zIndex=p?2:'';el.style.position='relative';
@@ -166,6 +181,8 @@ function render(){
  const b=document.body;b.className=(L.wall?'photo':L.pattern)+(L.locked?' locked':'');$('#lock').textContent=L.locked?'🔒 Locked: tap to move things':'🔓 Moving: tap to lock';b.style.background=L.wall?`var(--bg) url("${L.wall}") center/cover fixed`:'';st.setProperty('--solid',+L.solid+'%');
  $('#app').dataset.s=tab==='Transactions'?tab:tab==='Setup'?'Categories':'';
  $('#secstyle').textContent=Object.entries(L.sec).filter(([n,c])=>SECTIONS.includes(n)&&/^#[0-9a-f]{6}$/i.test(c)).map(([n,c])=>`[data-s="${n}"],[data-s="${n}"] .box{--head:${c}}[data-s="${n}"] h3{background:${c}!important}`).join('');$('#title').textContent=`${L.emoji} ${S.title} ${L.emoji}`;$('#sub').textContent=L.sub;
+ const h=$('.label');h.dataset.shape=L.shape;h.style.width=+L.hw+'%';h.style.minHeight=+L.hh+'px';h.classList.toggle('haspic',!!L.hpic);h.classList.toggle('notext',L.htext==='hide');
+ if(L.hpic)h.style.setProperty('--hpic',`url("${L.hpic}") center/cover`);else h.style.removeProperty('--hpic');
  const im=$('#banner');im.hidden=!L.banner;if(L.banner)im.src=L.banner;
  $('#nav').innerHTML=Object.keys(views).filter(v=>v!=='Studio').map(v=>`<button data-a="tab" data-id="${v}"${v===tab?' aria-current="page"':''}>${esc(S.look.tabs[v])}</button>`).join('');
  $('#app').innerHTML=views[tab]();
@@ -188,6 +205,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]')
  if(a==='addplan')g.plan.push({amount:0,date:today(),done:false});
  if(a==='delplan')g.plan.splice(i,1);
  if(a==='theme')Object.assign(S.look,theme(id));
+ if(a==='nohpic')S.look.hpic='';
  if(a==='nowall')S.look.wall='';
  if(a==='nosec')S.look.sec={};
  if(a==='nobanner')S.look.banner='';
@@ -210,7 +228,7 @@ document.addEventListener('change',async e=>{const el=e.target,{a,id,k,i}=el.dat
  if(a==='emo'){if(!el.value.trim())return;const c=document.createElement('canvas'),x=c.getContext('2d'),font=`100px "${S.look.title}",cursive`;x.font=font;c.width=x.measureText(el.value).width+30;c.height=140;x.font=font;x.fillStyle=S.look.accent;x.textBaseline='middle';x.fillText(el.value,15,70);addSticker(c.toDataURL('image/png'))}
  if(a==='sec')S.look.sec[k]=el.value;
  if(a==='show')S.look.panels[i][1]=el.checked?1:0;
- if(a==='banner'||a==='wall'){try{const b=await createImageBitmap(el.files[0]),c=document.createElement('canvas'),z=Math.min(1,1600/Math.max(b.width,b.height));c.width=b.width*z;c.height=b.height*z;c.getContext('2d').drawImage(b,0,0,c.width,c.height);S.look[a]=c.toDataURL('image/jpeg',.75)}catch(x){alert('That photo could not be opened.');return}}
+ if(a==='banner'||a==='wall'||a==='hpic'){try{const b=await createImageBitmap(el.files[0]),c=document.createElement('canvas'),z=Math.min(1,1600/Math.max(b.width,b.height));c.width=b.width*z;c.height=b.height*z;c.getContext('2d').drawImage(b,0,0,c.width,c.height);S.look[a]=c.toDataURL(a==='hpic'?'image/webp':'image/jpeg',.75)}catch(x){alert('That photo could not be opened.');return}}
  if(a==='y')Y=+el.value;
  if(a==='cat')S.cats.find(c=>c.id===id).name=el.value;
  if(a==='set')S[k]=el.value;
